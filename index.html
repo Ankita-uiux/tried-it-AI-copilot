@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Tried It: a Meta AI copilot inside Instagram Reels that helps people try what they save. Scripted prototype by Ankita Patil, MDes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2211%22 fill=%22%23E1306C%22/%3E%3Cpath d=%22M7 12.4 10.4 15.6 17 8.8%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.4%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+<meta charset="utf-8">
+<title>Tried It Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: presenter stage. Left = story and steps, centre = Android phone (412x917, DS v3), right = what Instagram learns (system map, live). */
+:root{
+  /* stage (deliberately one dark look for a projector) */
+  --stage:#101114; --stage-2:#17181C; --stage-3:#202228; --stage-line:#2C2E35;
+  --stage-fg:#ECEDF0; --stage-dim:#9A9DA6; --stage-accent:#8C9AFF;
+  --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  /* DS v3 (light screens) */
+  --bg:#FFFFFF; --subtle:#F1F2F6; --hl:#EAF7FF; --fg:#0C1014; --fg2:#6A6E77; --line:#E9EAEC;
+  --primary:#4A5DF9; --link:#4A5DF9; --dm:#4E3EC2; --meta-bubble:#00A7F5; --toast:#2D3035;
+  --chart:#D300C5; --rec:#FF0069; --ok-bg:#EEF8F0; --ok:#1B7F3B; --warn-bg:#EAF7FF;
+  --ig:linear-gradient(45deg,#FFD600,#FF7A00 25%,#FF0069 50%,#D300C5 75%,#7638FA);
+  --meta:linear-gradient(160deg,#F277FF,#EC35FF 30%,#AA63FF 62%,#3235FF);
+  --meta-surface:linear-gradient(180deg,#EAF4FE,#F3F7FE 70%,#FBF0F8);
+  --font-app:"Roboto",system-ui,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--stage);color:var(--stage-fg);font:14px/1.45 var(--font-ui);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,[data-act]:focus-visible{outline:2px solid var(--stage-accent);outline-offset:2px;border-radius:6px}
+.stage{display:grid;grid-template-rows:auto auto 1fr auto;height:100%;padding-block:12px;gap:8px;min-height:0}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.top .about{justify-self:end}
+.brandm{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.tabs{display:flex;gap:4px;background:var(--stage-3);padding:4px;border-radius:999px}
+.tabs button{padding:7px 14px;border-radius:999px;font-size:13px;font-weight:500;color:var(--stage-dim);white-space:nowrap}
+.tabs button[aria-pressed="true"]{background:var(--stage-fg);color:var(--stage)}
+.about{width:32px;height:32px;border-radius:99px;border:1px solid var(--stage-line);color:var(--stage-dim);font-weight:600}
+.prog{display:flex;gap:4px;max-width:520px;width:100%;justify-self:center}
+.prog i{flex:1;height:3px;border-radius:9px;background:var(--stage-3);transition:background .3s}
+.prog i.on{background:var(--stage-accent)}
+.center{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;min-width:0;min-height:0;position:relative;gap:28px}
+.center .story{justify-self:end}
+.center .rail-loops{justify-self:start}
+.scaler{transform-origin:center center}
+.device{width:436px;height:941px;border-radius:44px;background:#000;padding:12px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px #33353C}
+.screen{position:relative;width:412px;height:917px;border-radius:32px;overflow:hidden;background:var(--bg);color:var(--fg);font:15px/1.25 var(--font-app);isolation:isolate}
+.rail-loops{display:flex;flex-direction:column;gap:6px;width:176px;flex:none}
+.rl-h{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--stage-dim);margin-bottom:2px}
+.loop{white-space:nowrap;display:flex;align-items:center;gap:8px;font-size:12.5px;color:#5E616A;padding:6px 10px;border-radius:999px;border:1px solid var(--stage-line);transition:all .35s}
+.loop i{width:7px;height:7px;border-radius:9px;background:currentColor;flex:none}
+.loop.on{color:#C9D0FF;background:#23284A;border-color:transparent}
+.loop.bad{color:#FFB4B4;background:#3A2222;border-color:transparent}
+.loop.fresh{animation:lit .9s cubic-bezier(.2,.8,.2,1)}
+@keyframes lit{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(140,154,255,.6)}40%{transform:scale(1.08)}100%{transform:none;box-shadow:0 0 0 12px rgba(140,154,255,0)}}
+.bottom{display:flex;align-items:center;justify-content:center;gap:16px}
+.arrow{width:44px;height:44px;border-radius:99px;border:1px solid var(--stage-line);display:grid;place-items:center;flex:none}
+.arrow.go{background:var(--stage-fg);color:var(--stage);border-color:var(--stage-fg)}
+.arrow:disabled{opacity:.3;cursor:default}
+.cue{display:flex;align-items:center;gap:10px;min-width:0;justify-content:center;flex-wrap:wrap}
+#do{display:inline-flex;align-items:center;gap:8px;font-size:14.5px;font-weight:500}
+#do::before{content:"";width:10px;height:10px;border-radius:99px;border:2px solid #FF4D94;flex:none}
+#edge button{font-size:12.5px;color:var(--stage-dim);border:1px dashed var(--stage-line);border-radius:999px;padding:5px 12px}
+#edge button[aria-pressed="true"]{color:#FFD9A0;border-color:#7A5A20;border-style:solid}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(10,11,14,.93);display:grid;place-items:center;overflow:auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));animation:fade .3s}
+.overlay[hidden]{display:none}
+.dim{color:var(--stage-dim)}
+.card .lede b{color:var(--stage-fg);font-weight:600}
+.chk{font-size:13px;color:var(--stage-dim);margin:0;font-variant-numeric:tabular-nums}
+.story{width:340px;flex:none;display:flex;flex-direction:column;gap:12px;align-self:center}
+.story p{font-size:24px;line-height:1.32;font-weight:500;letter-spacing:-.012em;margin:0;text-wrap:pretty}
+.story .n{color:var(--stage-dim);font-size:13px;font-variant-numeric:tabular-nums}.story .n b{color:#FF4D94;font-weight:600}
+.story .beat{animation:pop .45s cubic-bezier(.2,.8,.2,1)}
+@media (max-width:1180px){.story{width:260px}.story p{font-size:19px}}
+@media (max-width:900px){.center{display:flex;flex-direction:column;justify-content:center;gap:10px}.center .story{justify-self:auto}.story{width:100%;max-width:420px;text-align:center;align-self:center}.story{gap:4px}.story p{font-size:16px}.story .n{font-size:12px}.cue{flex-direction:column;gap:6px;min-height:58px;justify-content:center}}
+.card{max-width:560px;width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;gap:18px}
+.card.wide{max-width:760px}
+.card h2{font-size:clamp(28px,4vw,44px);line-height:1.08;letter-spacing:-.025em;margin:0;text-wrap:balance;font-weight:600}
+.card .lede{font-size:17px;color:var(--stage-dim);margin:-6px 0 6px;max-width:44ch;text-wrap:balance}
+.grad{color:#FF4D94}
+.card .primary{background:var(--stage-fg);color:var(--stage);border-radius:999px;padding:14px 28px;font-weight:600;font-size:15px}
+.card .ghost{border:1px solid var(--stage-line);border-radius:999px;padding:13px 24px;font-weight:500}
+.byline{color:#8A8D96;font-size:12px;margin:8px 0 0;text-wrap:balance}
+.levers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%}
+.levers>div{background:var(--stage-2);border:1px solid var(--stage-line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.levers .k{color:var(--stage-accent);font-size:12px;font-weight:600}
+.levers b{font-weight:600;font-size:15px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+@media (max-width:900px){.rail-loops{display:none}.top .brandm{visibility:hidden;overflow:hidden;min-width:0}.levers{grid-template-columns:1fr}}
+/* ---------- phone UI (DS v3) ---------- */
+.s{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.s.dark{background:#000;color:#fff}
+.sb{height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:500 14px var(--font-app);position:relative;z-index:5}
+.dark .sb,.sb.light-on-media{color:#fff}
+.navbar{height:48px;flex:none;display:flex;align-items:center;justify-content:space-around;padding:0 76px;background:var(--bg);position:relative;z-index:5}
+.dark .navbar,.navbar.dark{background:#000}
+.navbar i{display:block}
+.ic{width:24px;height:24px;flex:none;display:block}
+.ic.s20{width:20px;height:20px}.ic.s16{width:16px;height:16px}.ic.s28{width:28px;height:28px}.ic.s18{width:18px;height:18px}
+.iconbtn{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:999px}
+.iconbtn.filled span{width:36px;height:36px;border-radius:999px;display:grid;place-items:center;background:var(--subtle)}
+.iconbtn.onmedia span{width:36px;height:36px;border-radius:999px;display:grid;place-items:center;background:rgba(0,0,0,.5)}
+.appbar{height:56px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px}
+.appbar .t{flex:1;font:500 24px var(--font-app);letter-spacing:-.01em}
+.body{flex:1;overflow:hidden;position:relative;min-height:0}
+.av{border-radius:999px;background:var(--subtle) center/cover no-repeat;flex:none}
+.av24{width:24px;height:24px}.av32{width:32px;height:32px}.av44{width:44px;height:44px}.av56{width:56px;height:56px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;font:500 15px var(--font-app);padding:0 16px;white-space:nowrap}
+.btn.l{height:48px}.btn.m{height:40px}.btn.sm{height:32px;border-radius:8px;font-size:14px}
+.btn.primary{background:var(--primary);color:#fff}
+.btn.secondary{background:var(--subtle);color:var(--fg)}
+.btn.full{width:100%}
+.btn:active,.chip:active{transform:scale(.97)}
+.chip{display:inline-flex;align-items:center;gap:8px;height:36px;border-radius:999px;padding:0 16px;font:500 14px var(--font-app);background:var(--subtle);color:var(--fg);transition:transform .12s}
+.chip.meta{padding-left:12px;background:linear-gradient(#fff,#fff) padding-box,var(--meta) border-box;border:1.5px solid transparent}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font:500 13px var(--font-app)}
+.pill.new{background:var(--primary);color:#fff}
+.shoplogo{width:36px;height:36px;border-radius:9px;flex:none;display:block}
+.pill.partner{background:var(--subtle);color:var(--fg2);border-radius:4px;padding:2px 8px;font-size:11px}
+.pill.media{background:rgba(0,0,0,.5);color:#fff}
+.tag{display:inline-flex;align-items:center;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:3px 8px;font:500 11px var(--font-app)}
+.cap{font:400 13px/17px var(--font-app);color:var(--fg2)}
+.lab{font:500 14px/18px var(--font-app)}
+.bodyl{font:400 16px/22px var(--font-app)}
+.bodym{font:400 15px/18px var(--font-app)}
+.bodys{font:400 14px/19px var(--font-app)}
+.titlem{font:500 17px/22px var(--font-app)}
+.titlel{font:500 20px/26px var(--font-app)}
+.disp{font:700 28px/34px var(--font-app);font-variant-numeric:tabular-nums}
+.sec{color:var(--fg2)}
+.link{color:var(--link)}
+.row{display:flex;align-items:center;gap:8px}
+.col{display:flex;flex-direction:column}
+.grow{flex:1;min-width:0}
+.pad{padding:0 16px}
+.divider{height:1px;background:var(--line)}
+/* DM */
+.bubble{border-radius:20px;padding:12px 16px;font:400 16px/22px var(--font-app);max-width:280px}
+.bubble.me{background:var(--dm);color:#fff}
+.bubble.them{background:var(--subtle)}
+.bubble.meme{background:var(--meta-bubble);color:#fff}
+.composer{height:52px;margin:0 8px 8px;border-radius:999px;background:var(--subtle);display:flex;align-items:center;gap:12px;padding:0 16px 0 6px;flex:none}
+.composer .cam{width:40px;height:40px;border-radius:999px;background:var(--dm);display:grid;place-items:center}
+.composer .ph{flex:1;color:var(--fg2);font:400 16px var(--font-app)}
+.composer.ai{background:#fff;padding-left:16px}
+.shared{width:200px;height:356px;border-radius:16px;background:#000 center/cover;position:relative;overflow:hidden;color:#fff;flex:none}
+.shared::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(0,0,0,.6))}
+.shared>*{position:relative;z-index:1}
+/* sheet */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:6;animation:fade .25s}
+.behind{position:absolute;inset:0;pointer-events:none}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;z-index:7;display:flex;flex-direction:column;animation:up .34s cubic-bezier(.2,.8,.2,1);box-shadow:0 -2px 16px rgba(0,0,0,.12)}
+.sheet.meta{top:48px;background:var(--meta-surface)}
+.handle{width:36px;height:4px;border-radius:99px;background:#C7C9CE;margin:8px auto 0}
+.metahead{height:56px;display:flex;align-items:center;padding:8px 4px 0 16px}
+.metahead .t{flex:1;display:flex;justify-content:center;align-items:center;gap:4px;font:500 16px var(--font-app);padding-left:48px}
+.chat{flex:1;overflow:hidden;padding:8px 16px 16px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.reply{background:#fff;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;animation:pop .35s cubic-bezier(.2,.8,.2,1)}
+.move{display:flex;align-items:center;gap:12px;border-radius:12px;margin:0 -6px;padding:4px 6px;transition:background .15s}
+.move:hover{background:var(--subtle)}
+.move .th{width:36px;height:48px;border-radius:8px;background:center/cover;flex:none}
+.thinking{display:inline-flex;align-items:center;gap:8px;background:#fff;border-radius:999px;padding:8px 12px 8px 8px;font:500 14px var(--font-app);align-self:flex-start}
+.dots{display:inline-flex;gap:4px}.dots i{width:6px;height:6px;border-radius:9px;background:var(--fg2);animation:dot .9s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+.skel{background:#fff;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.skb{height:12px;border-radius:99px;background:linear-gradient(90deg,var(--subtle),#F8F9FB,var(--subtle));background-size:200% 100%;animation:shim 1.2s infinite linear}
+.notice{display:flex;gap:12px;border-radius:12px;padding:12px 16px 12px 12px;background:var(--hl);animation:pop .35s}
+.notice.info{background:var(--subtle)}
+.notice.err{background:#FFF1EE}.notice.err .ic{color:#C4320A}
+.move.pending{opacity:.55}.move.pending .th{background:repeating-linear-gradient(135deg,var(--subtle) 0 6px,#E6E7EB 6px 12px)}
+.err-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* media */
+.media{position:absolute;inset:0;background:#000 center/cover no-repeat}
+.grad-top{position:absolute;left:0;right:0;top:0;height:180px;background:linear-gradient(rgba(0,0,0,.5),transparent);pointer-events:none}
+.grad-bot{position:absolute;left:0;right:0;bottom:0;height:420px;background:linear-gradient(transparent,rgba(0,0,0,.68));pointer-events:none}
+.rail{position:absolute;right:8px;top:340px;display:flex;flex-direction:column;align-items:center;gap:18px;color:#fff;font:500 13px var(--font-app);z-index:3}
+.rail .it{display:flex;flex-direction:column;align-items:center;gap:4px}
+.rail button.it{padding:4px;margin:-4px;border-radius:999px}
+.reelstop{position:absolute;top:40px;left:0;right:0;height:56px;display:flex;align-items:center;padding:0 4px;color:#fff;z-index:3}
+.reelstop .tabsr{flex:1;display:flex;justify-content:center;gap:20px;font:500 20px var(--font-app);padding-right:48px}
+.reelstop .tabsr span:last-child{opacity:.55}
+.reelinfo{position:absolute;left:16px;right:72px;bottom:184px;color:#fff;display:flex;flex-direction:column;gap:10px;z-index:3}
+.follow{border:1px solid #fff;border-radius:8px;padding:4px 12px;font:500 14px var(--font-app)}
+.comment{position:absolute;left:16px;right:16px;bottom:56px;height:48px;border-radius:999px;background:rgba(255,255,255,.14);display:flex;align-items:center;padding:0 16px;color:rgba(255,255,255,.7);z-index:3}
+.snack{position:absolute;left:8px;right:8px;bottom:112px;background:var(--toast);color:#fff;border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px;z-index:8;animation:snack .32s cubic-bezier(.2,.8,.2,1);font:400 15px var(--font-app)}
+.snack button{font:500 15px var(--font-app);color:#fff;padding:6px 12px;margin:-6px -6px -6px 0;border-radius:999px}
+.overpill{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;background:rgba(0,0,0,.5);color:#fff;border-radius:999px;padding:8px 12px 8px 10px;font:500 14px var(--font-app)}
+.camctl{position:absolute;left:0;right:0;display:flex;align-items:center;padding:0 16px;z-index:3}
+.camctl>div{flex:1;display:flex}
+.shutter{width:80px;height:80px;border-radius:99px;border:5px solid #fff;display:grid;place-items:center;position:relative}
+.shutter .in{width:64px;height:64px;border-radius:99px;background:#fff;transition:all .2s}
+.shutter.rec{border-color:transparent;background:conic-gradient(var(--rec) var(--p,0%),#fff 0) ;padding:5px}
+.shutter.rec::before{content:"";position:absolute;inset:5px;border-radius:99px;background:#000}
+.shutter.rec .in{width:30px;height:30px;border-radius:7px;background:var(--rec);position:relative}
+.timerpill{background:var(--rec);color:#fff;border-radius:4px;padding:4px 8px;font:500 13px var(--font-app);font-variant-numeric:tabular-nums}
+.flash{position:absolute;inset:0;background:#fff;z-index:20;animation:flash .35s forwards;pointer-events:none}
+/* peak */
+.sbs{width:300px;height:262px;border-radius:16px;overflow:hidden;display:flex;gap:2px;background:#000;position:relative}
+.sbs>div{flex:1;background:center/cover;position:relative;padding:8px;display:flex;flex-direction:column;justify-content:space-between}
+.seal{position:absolute;left:50%;top:226px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3}
+.seal .disc{width:72px;height:72px;border-radius:99px;background:var(--ig);border:4px solid #fff;display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.16);animation:seal .42s cubic-bezier(.2,1.4,.4,1) .35s both}
+.seal .lbl{background:var(--toast);color:#fff;border-radius:999px;padding:4px 12px;font:500 13px var(--font-app);animation:fade .3s .6s both}
+/* lists */
+.li{display:flex;align-items:center;gap:16px;padding:12px 16px;min-height:64px}
+.radio{width:20px;height:20px;border-radius:99px;border:2px solid var(--fg2);display:grid;place-items:center;flex:none}
+.radio.on{border-color:var(--fg)}.radio.on::after{content:"";width:10px;height:10px;border-radius:99px;background:var(--fg)}
+.notif{display:flex;align-items:center;gap:16px;height:76px;padding:0 16px 0 20px}
+.notif .txt{flex:1;font:400 15px/18px var(--font-app)}
+.notif .txt b{font-weight:500}
+.notif .thumb{width:44px;height:56px;border-radius:6px;background:center/cover;flex:none}
+.circ{width:56px;height:56px;border-radius:99px;background:var(--subtle);display:grid;place-items:center;flex:none}
+.stat{flex:1;border-radius:12px;padding:12px;background:var(--subtle);border:2px solid var(--subtle)}
+.stat.sel{background:#fff;border-color:var(--fg)}
+.bar .track{height:6px;border-radius:9px;background:var(--subtle);margin-top:8px;overflow:hidden}
+.bar .fill{height:100%;border-radius:9px;background:var(--chart);transform-origin:left;animation:grow .8s cubic-bezier(.2,.8,.2,1) both}
+.itabs{display:flex;border-bottom:1px solid var(--line);height:48px}
+.itabs span{flex:1;display:grid;place-items:center;font:500 15px var(--font-app);color:var(--fg2);position:relative}
+.itabs span.on{color:var(--fg)}.itabs span.on::after{content:"";position:absolute;bottom:-1px;left:18px;right:18px;height:2px;background:var(--fg)}
+.toast-mini{position:absolute;left:8px;right:8px;bottom:64px;background:var(--toast);color:#fff;border-radius:12px;padding:14px 16px;font:400 15px var(--font-app);z-index:9;animation:snack .3s}
+.clickable{cursor:pointer}
+.hotspot{outline:2px dashed rgba(74,93,249,.0);transition:outline-color .2s}
+.hint .hotspot{outline-color:rgba(255,0,105,.55);outline-offset:3px;border-radius:12px}
+/* guided mode */
+.guide .hotspot{position:relative}
+.guide .hotspot::after{content:"";position:absolute;inset:-5px;border-radius:999px;border:2.5px solid #FF2D7A;outline:2px solid rgba(255,255,255,.9);outline-offset:0;animation:tapme 1.5s cubic-bezier(.2,.8,.2,1) infinite;pointer-events:none;z-index:2}
+@keyframes tapme{0%{box-shadow:0 0 0 0 rgba(255,45,122,.65)}80%,100%{box-shadow:0 0 0 16px rgba(255,45,122,0)}}
+.guide .btn.hotspot::after{border-radius:16px}
+.guide .hotspot.blk::after{inset:3px;border-radius:12px;outline:none;animation:tapin 1.5s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes tapin{0%{box-shadow:inset 0 0 0 0 rgba(255,45,122,.35)}80%,100%{box-shadow:inset 0 0 0 12px rgba(255,45,122,0)}}
+.ideas{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:12px;background:var(--hl);text-align:left}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes dot{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes shim{to{background-position:-200% 0}}
+@keyframes snack{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes seal{from{transform:scale(.6) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:none}}
+@keyframes flash{from{opacity:.95}to{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important}}
+</style>
+</head>
+<body>
+
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="metaG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F277FF"/><stop offset=".3" stop-color="#EC35FF"/><stop offset=".62" stop-color="#AA63FF"/><stop offset="1" stop-color="#3235FF"/></linearGradient>
+    <linearGradient id="igG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FFD600"/><stop offset=".25" stop-color="#FF7A00"/><stop offset=".5" stop-color="#FF0069"/><stop offset=".75" stop-color="#D300C5"/><stop offset="1" stop-color="#7638FA"/></linearGradient>
+  </defs>
+</svg>
+
+<div class="overlay" id="intro" role="dialog" aria-labelledby="introT">
+ <div class="card">
+  <div class="mark"><svg class="ic s28" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="url(#igG)"/><path d="M7 12.4 10.4 15.6 17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <h2 id="introT">We save Reels to try "someday".<br><span class="dim">Instagram only sees that we watched.</span></h2>
+  <p class="lede"><b>Tried It</b> is a Meta AI copilot that helps people do what they save, and tells Instagram when they did. Three short stories show how.</p>
+  <button type="button" class="primary" data-start="dance">Start the stories · 3 min</button>
+  <p class="byline">Ankita Patil · MDes · HCD &amp; Systems Thinking in AI · scripted prototype</p>
+ </div>
+</div>
+<div class="overlay" id="chapter" role="dialog" aria-labelledby="chT" hidden>
+ <div class="card">
+  <h2 id="chT"></h2>
+  <p class="lede" id="chL"></p>
+  <button type="button" class="primary" id="chGo">Begin</button>
+  <p class="chk" id="chK"></p>
+ </div>
+</div>
+<div class="overlay" id="outro" role="dialog" aria-labelledby="outroT" hidden>
+ <div class="card wide">
+  <h2 id="outroT">The new signal is <span class="grad">tried it</span>.</h2>
+  <div class="levers">
+   <div><span class="k">LP1</span><b>Saves become tries</b></div>
+   <div><span class="k">LP2</span><b>The feed moves on</b></div>
+   <div><span class="k">LP3</span><b>Creators learn what worked</b></div>
+  </div>
+  <div class="cta"><button type="button" class="primary" data-start="dance">Watch again</button><button type="button" class="ghost" id="closeOutro">Explore</button></div>
+ </div>
+</div>
+<div class="stage">
+ <header class="top">
+  <span class="brandm"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="url(#igG)"/><path d="M7 12.4 10.4 15.6 17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Tried It</span>
+  <div class="tabs" role="group" aria-label="Story" id="tabs"></div>
+  <button type="button" id="reopen" class="about" aria-label="About">?</button>
+ </header>
+ <div class="prog" id="prog"></div>
+ <main class="center">
+  <section class="story" id="story" aria-live="polite"></section>
+  <div class="scaler" id="scaler"><div class="device"><div class="screen guide" id="screen"></div></div></div>
+  <aside class="rail-loops" aria-label="System loops"><span class="rl-h">System</span><div id="loops"></div></aside>
+ </main>
+ <footer class="bottom">
+  <button type="button" id="prev" class="arrow" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="cue"><span id="do"></span><span id="edge"></span></div>
+  <button type="button" id="next" class="arrow go" aria-label="Next"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+ </footer>
+</div>
+
+<script>
+const IMG={dance:'img/dance.jpg',friends:'img/friends.jpg',tikka:'img/tikka-creator.jpg',marinate:'img/marinate.jpg',plate:'img/plate.jpg',nisha:'img/masala-creator.jpg',masala:'img/masala.jpg'};
+const META_D=['M197 313C131 313 63 277 63 225C63 177 120 145 182 145C248 145 316 181 316 234C316 284 256 313 197 313Z','M95 567C55 567 29 540 29 499C29 429 105 349 175 349C216 349 240 376 240 416C240 488 164 567 95 567Z','M365 660C365 712 338 769 290 769C234 769 194 691 194 626C194 573 221 518 269 518C327 518 365 599 365 660Z','M553 742C482 742 398 680 398 614C398 571 434 550 476 550C548 550 633 613 633 677C633 719 596 742 553 742Z','M785 439C785 505 695 555 627 555C575 555 542 525 542 486C542 422 630 371 700 371C751 371 785 398 785 439Z','M596 356C550 356 525 310 525 261C525 195 570 109 632 109C678 109 702 157 702 205C702 269 659 356 596 356Z','M502 172C502 213 480 243 439 243C370 243 303 157 303 87C303 47 325 15 367 15C436 15 502 101 502 172Z'];
+const P={
+ back:'<path d="M20 12H4M10 6l-6 6 6 6"/>',close:'<path d="M5 5l14 14M19 5 5 19"/>',
+ phone:'<path d="M5 3.5h3.5l1.8 4.6-2.3 1.4a11 11 0 0 0 6.5 6.5l1.4-2.3 4.6 1.8V19a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.7 2 2 0 0 1 5 3.5z"/>',
+ video:'<rect x="2.5" y="6" width="13.5" height="12" rx="3"/><path d="m16 10.5 5.5-3.3v9.6L16 13.5"/>',
+ send:'<path d="M21.5 3 2.8 9.6l7.4 3.4 3.4 7.4zM21.5 3 10.2 13"/>',save:'<path d="M19 21l-7-5-7 5V4.5A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5z"/>',
+ camera:'<path d="M3 8.5a2 2 0 0 1 2-2h2.4L9 4h6l1.6 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>',
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+ gallery:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+ sticker:'<path d="M15 21H7.5A4.5 4.5 0 0 1 3 16.5v-9A4.5 4.5 0 0 1 7.5 3h9A4.5 4.5 0 0 1 21 7.5V15zM15 21v-2a4 4 0 0 1 4-4h2"/><path d="M8.5 13.5c1.6 1.8 4.4 1.8 6 0"/>',
+ plusc:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',plus:'<path d="M12 4v16M4 12h16"/>',
+ wifioff:'<path d="M3 3l18 18"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 4.2-2.4"/><path d="M19 12.9a10 10 0 0 0-2.6-1.8"/><path d="M2 9.3a15 15 0 0 1 4.5-2.8"/><path d="M22 9.3A15 15 0 0 0 11 5.1"/><circle cx="12" cy="19.6" r=".9" fill="currentColor"/>',
+ retry:'<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
+ play:'<path d="M7 4.5 19.5 12 7 19.5z" fill="currentColor"/>',chev:'<path d="m9 5 7 7-7 7"/>',
+ heart:'<path d="M12 20.3S3 15 3 8.9C3 6.1 5 4 7.6 4c1.9 0 3.4 1.1 4.4 2.6C13 5.1 14.5 4 16.4 4 19 4 21 6.1 21 8.9 21 15 12 20.3 12 20.3z"/>',
+ comment:'<path d="M20.6 16.6A9 9 0 1 0 17 20.1l4 1.1z"/>',repost:'<path d="M17 3l3 3-3 3M20 6H8.5A4.5 4.5 0 0 0 4 10.5V11M7 21l-3-3 3-3M4 18h11.5a4.5 4.5 0 0 0 4.5-4.5V13"/>',
+ more:'<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
+ flash:'<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',timer:'<circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2.5h4"/>',
+ flip:'<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',cart:'<path d="M3 4h2.5l2.2 11h10.6l2-8H6.4"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
+ bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+ chart:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',settings:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l2 2.4 3-.7.7 3 2.7 1.4-1.3 2.8 1.3 2.8-2.7 1.4-.7 3-3-.7-2 2.4-2-2.4-3 .7-.7-3-2.7-1.4L4.6 12 3.3 9.2 6 7.8l.7-3 3 .7z"/>',
+ bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',reels:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 8.5h18M8.5 3l2.5 5.5M14 3l2.5 5.5M10.2 12v5.4l4.6-2.7z"/>',
+ home:'<path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',search:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>'
+};
+const ic=(n,cls='',col='currentColor')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const meta=(cls='')=>`<svg class="ic ${cls}" viewBox="0 0 800 800" aria-label="Meta AI">${META_D.map(d=>`<path d="${d}" fill="url(#metaG)"/>`).join('')}</svg>`;
+const tried=(cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" aria-label="Tried it"><circle cx="12" cy="12" r="11" fill="url(#igG)"/><path d="M7 12.4 10.4 15.6 17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const sb=(light)=>`<div class="sb ${light?'light-on-media':''}"><span>9:41</span><svg width="70" height="14" viewBox="0 0 70 14" fill="currentColor" aria-hidden="true"><path d="M0 13 13 0v13z"/><path d="M22 4.5a11 11 0 0 1 14 0l-7 8.5z"/><rect x="44" y="1.5" width="20" height="11" rx="2.5"/><rect x="64.5" y="5" width="2" height="4" rx="1"/></svg></div>`;
+const navbar=(dark)=>`<div class="navbar ${dark?'dark':''}" style="color:${dark?'#fff':'#3C3F44'}"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect width="16" height="16" rx="3"/></svg><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="8.5"/><circle cx="10" cy="10" r="4.5" fill="currentColor" stroke="none"/></svg><svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor"><path d="M14 0v16L2 8z"/></svg></div>`;
+const av=(img,s=44,pos='center 20%')=>`<span class="av av${s}" style="background-image:url(${img});background-position:${pos}"></span>`;
+
+/* ---------- story ---------- */
+const STORY={
+ dance:{label:'Dance · friends',steps:[
+  {id:'d1',t:'Intent starts in the DM'},
+  {id:'d2',t:'Meta AI reads the Reel',edge:{label:'Connection drops',id:'e1'}},
+  {id:'d3',t:'Help at the point it breaks',edge:{label:'Clip can\'t be read',id:'e2'}},
+  {id:'d4',t:'Record your try'},
+  {id:'d5',t:'You did it'},
+  {id:'d6',t:'The feed moves on'},
+  {id:'d7',t:'Change, only if wrong'}]},
+ cook:{label:'Cooking · solo',steps:[
+  {id:'k1',t:'Intent starts in Saved'},
+  {id:'k2',t:'Meta AI reads the recipe',edge:{label:'Shop can\'t deliver',id:'e3'}},
+  {id:'k3',t:'Hands-free cook mode',edge:{label:'Voice not heard',id:'e4'}},
+  {id:'k4',t:'Snap your plate'},
+  {id:'k5',t:'You made it'},
+  {id:'k6',t:'The feed moves on'}]},
+ creator:{label:'Creator',steps:[
+  {id:'c3',t:'Kavya’s plate arrives'},
+  {id:'c1',t:'What people did',edge:{label:'Under 20 tries',id:'e5'}},
+  {id:'c2',t:'What to make next'}]}
+};
+const DO={d1:'Tap "Learn this together"',d2:'Tap "Practise with riya.k"',d3:'Tap "Record my try"',d4:'Tap stop',d5:'Tap "Send to riya.k"',d6:'Tap Undo, or ••• to change',d7:'Pick any option to continue',k1:'Tap "Make paneer tikka"',k2:'Tap "Add to cart"',k3:'Tap "Next step"',k4:'Tap the shutter',k5:'Tap "Add to your story"',k6:'Tap Undo',c3:'Tap the top notification',c1:'Tap "Ideas for your next Reel"',c2:'Tap "Plan this Reel"'};
+const CHAPTER={dance:['Chapter 1 of 3 · Ananya','Learning a dance, with a friend','Ananya and Riya have saved dance Reels for months. They have learnt none.'],
+ cook:['Chapter 2 of 3 · Kavya','Not everyone has a friend to try with','Kavya cooks alone. She has nine recipes saved and has made none.'],
+ creator:['Chapter 3 of 3 · Raj','What the creator sees','Raj made the tikka Reel that Kavya just cooked. Here is what he sees.']};
+const CAP={d1:"Riya sends Ananya a dance Reel for her sister's sangeet. \"Let's do this weekend.\" This time, Meta AI offers to help.",
+ d2:'Meta AI watches the Reel and breaks it into four moves Ananya can practise slowly.',
+ d3:'The turn on count 5 keeps going wrong. Ananya sends a 5-second clip and gets one clear fix.',
+ d4:'They dance it together. Ananya records their try, and only they can see it.',
+ d5:'They did it, and now Instagram can count it.',
+ d6:'So her feed stops repeating beginner steps. It moves to part 2, and says why.',
+ d7:'If the guess is wrong, one tap puts it right.',
+ k1:'Kavya opens her saved recipes. Meta AI suggests one for tonight, at most once a week.',
+ k2:'It reads the recipe from the video and spots the three things her kitchen is missing.',
+ k3:'Her hands are messy, so she cooks step by step by voice. At the step where 48 people got stuck, she sees their tip first.',
+ k4:'She takes one photo of her plate.',
+ k5:"She's done. It counts whether she shares it or keeps it private.",
+ k6:'Her feed moves on to the next dish.',
+ c1:'He sees how many people made it, and where they got stuck.',
+ c2:'Meta AI suggests his next Reel based on what people made.',
+ c3:"Kavya's plate reaches Raj. For the first time, he can see how many people made his recipe."};
+const LOOPS=[['R1','Attention loop'],['LP1','First try'],['LP2','Done signal'],['B1','Feed moves on'],['R3','Creators learn'],['R4','Friends']];
+const S={sc:'dance',i:0,edge:false,sub:{},timers:[],tried:212,feed:'Repeat',loops:new Set(['R1']),logged:new Set(),log:[]};
+
+function clearTimers(){S.timers.forEach(t=>{clearTimeout(t);clearInterval(t)});S.timers=[];}
+const later=(fn,ms)=>{const t=setTimeout(fn,ms);S.timers.push(t);return t};
+const every=(fn,ms)=>{const t=setInterval(fn,ms);S.timers.push(t);return t};
+function signal(key,html,tag,loops=[]){if(S.logged.has(key))return;S.logged.add(key);S.log.unshift({html,tag});loops.forEach(l=>S.loops.add(l));renderLearn();}
+let litBefore=new Set(['R1']);
+function renderLearn(){
+ const el=document.getElementById('loops');if(!el)return;
+ el.innerHTML=LOOPS.map(([k,n])=>{const on=S.loops.has(k);const bad=k==='R1'&&S.loops.size===1;const fresh=on&&!litBefore.has(k);return `<div class="loop ${on?(bad?'bad':'on'):''} ${fresh?'fresh':''}" title="${n}"><i></i>${k} · ${n}</div>`}).join('');
+ litBefore=new Set(S.loops);
+}
+
+/* ---------- screens ---------- */
+const SCR={};
+SCR.d1=()=>`<div class="s">${sb()}
+ <div class="appbar" style="height:64px;gap:8px">${btnI('back')}${av(IMG.friends,44,'28% 18%')}<div class="grow col"><span class="titlem" style="font-size:16px">riya.k</span><span class="cap">riya_kulkarni</span></div>${btnI('phone')}${btnI('video')}</div>
+ <div class="body col" style="padding:8px 16px;gap:8px">
+  <div class="cap" style="text-align:center">Today 8:14 PM</div>
+  <div class="row" style="align-items:flex-end">${av(IMG.friends,24,'28% 18%')}
+   <div class="shared" style="background-image:url(${IMG.dance})"><div class="row" style="padding:10px">${av(IMG.dance,24,'50% 15%')}<span class="lab" style="color:#fff">nritya.with.meera</span></div><div style="position:absolute;bottom:12px;left:10px;right:10px" class="cap"><span style="color:#fff">Easy sangeet steps for beginners</span></div></div>
+   <div class="col" style="gap:8px">${btnI('send','filled')}${btnI('save','filled')}</div></div>
+  <div class="row" style="align-items:flex-end">${av(IMG.friends,24,'28% 18%')}<div class="bubble them">we HAVE to learn this for didi's sangeet</div></div>
+  <div class="row" style="justify-content:flex-end"><div class="bubble me">yesss let's do it this weekend</div></div>
+  <div class="cap" style="text-align:right">Seen</div>
+ </div>
+ <div class="col pad" style="gap:8px;margin-bottom:12px"><span class="cap">Meta AI can turn this into a practice plan for you two. Nothing gets posted.</span>
+  <div class="row"><button class="chip meta hotspot" data-act="next">${meta('s18')}Learn this together</button><button class="chip">Not now</button></div></div>
+ <div class="composer"><span class="cam">${ic('camera','s20','#fff')}</span><span class="ph">Message...</span>${ic('mic')}${ic('gallery')}${ic('sticker')}${ic('plusc')}</div>
+ ${navbar()}</div>`;
+function btnI(n,st=''){return `<span class="iconbtn ${st}"><span>${ic(n,st?'s20':'')}</span></span>`}
+const metaSheet=(behind,inner,composer=true)=>`<div class="behind">${SCR[behind]().replace(/ hotspot/g,"")}</div><div class="scrim"></div>
+ <div class="sheet meta"><div class="handle"></div><div class="metahead"><div class="t">Meta AI <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="7" fill="#0095F6"/><path d="M4 7.2 6.1 9.2 10 5" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>${btnI('info')}</div>
+ <div class="chat">${inner}</div>${composer?`<div class="composer ai">${ic('plus')}<span class="ph">Message...</span></div>`:''}${navbar()}</div><div style="position:absolute;top:0;left:0;right:0;z-index:8;color:#fff">${sb(true)}</div>`;
+const me=t=>`<div class="row" style="justify-content:flex-end"><div class="bubble meme">${t}</div></div>`;
+const think=(t)=>`<div class="thinking">${meta('s20')}${t}<span class="dots"><i></i><i></i><i></i></span></div><div class="skel"><div class="skb" style="width:100%"></div><div class="skb" style="width:85%"></div><div class="skb" style="width:60%"></div>${[0,1,2].map(()=>`<div class="row" style="gap:12px"><div class="skb" style="width:36px;height:48px;border-radius:8px"></div><div class="col grow" style="gap:6px"><div class="skb" style="width:60%"></div><div class="skb" style="width:35%;height:10px"></div></div></div>`).join('')}</div>`;
+SCR.d2=()=>{const ph=S.sub.e1||'loading';const ready=S.edge?ph==='ready':S.sub.d2==='ready';
+ const moves=[['Side step + clap','0:02 · counts 1–4','15%'],['Hand roll, both sides','0:06 · counts 5–8','40%'],['Half turn on count 5','0:11 · most people pause here','60%',1],['Ending pose','0:17 · hold for 2 counts','85%']];
+ const reply=`<div class="reply"><div class="bodyl">I watched the Reel. 4 moves, about 20 minutes. Tap a move to play it at 0.5× or on loop.</div>
+  ${moves.map(([a,b,p,h],k)=>`<div class="move clickable" data-act="move" data-k="${k}"><span class="th" style="background-image:url(${IMG.dance});background-position:50% ${p}"></span><div class="grow col"><span class="lab" style="font-size:15px">${a}</span><span class="cap ${h?'link':''}">${b}</span></div>${S.sub.move===k?'<span class="tag" style="background:var(--fg)">0.5× · loop</span>':ic('play','s16')}</div>`).join('')}
+  <button class="chip meta hotspot" data-act="next" style="align-self:flex-start">${meta('s18')}Practise with riya.k</button></div>
+  <div class="row cap">${av(IMG.dance,24,'50% 15%')}From @nritya.with.meera · views and credit stay with her</div>`;
+ const row=([a,b,p],k)=>`<div class="move clickable" data-act="move" data-k="${k}"><span class="th" style="background-image:url(${IMG.dance});background-position:50% ${p}"></span><div class="grow col"><span class="lab" style="font-size:15px">${a}</span><span class="cap">${b}</span></div>${S.sub.move===k?'<span class="tag" style="background:var(--fg)">0.5× · loop</span>':ic('play','s16')}</div>`;
+ const failed=`<div class="reply"><div class="notice err">${ic('wifioff','s20')}<div class="col grow" style="gap:4px"><span class="lab">Couldn't finish watching the Reel</span><span class="bodys sec">Your connection dropped at 0:08. I kept the 2 moves I'd already found.</span></div></div>
+  ${moves.slice(0,2).map(row).join('')}
+  ${moves.slice(2).map(([a])=>`<div class="move pending" aria-disabled="true"><span class="th"></span><div class="grow col"><span class="lab" style="font-size:15px">${a}</span><span class="cap">Not loaded yet</span></div></div>`).join('')}
+  <div class="err-actions"><button class="btn sm primary hotspot" data-act="retry" style="display:inline-flex;align-items:center;gap:6px">${ic('retry','s16')}Try again</button><button class="btn sm secondary" data-act="next">Start with these 2</button></div></div>
+  <div class="row cap">${av(IMG.dance,24,'50% 15%')}From @nritya.with.meera · views and credit stay with her</div>`;
+ const body=ready?reply:S.edge&&ph==='failed'?failed:think(S.edge&&ph==='retrying'?'Watching the rest of the Reel':'Watching the Reel');
+ return `<div class="s">${metaSheet('d1',me('Learn this together')+body)}</div>`;};
+SCR.d3=()=>{const st=S.sub.d3||'thinking';
+ const ref=`<div class="row" style="background:#fff;border-radius:12px;padding:8px 12px 8px 8px;gap:12px"><span class="av" style="width:30px;height:40px;border-radius:6px;background-image:url(${IMG.dance})"></span><div class="grow col"><span class="lab">Easy sangeet steps for beginners</span><span class="cap">@nritya.with.meera · move 3 of 4</span></div>${ic('chev','s20')}</div>`;
+ const clip=`<div class="row" style="justify-content:flex-end"><div style="width:130px;height:172px;border-radius:16px;background:url(${IMG.friends}) center/cover;display:flex;align-items:flex-end;justify-content:flex-end;padding:8px"><span class="tag">0:05</span></div></div>`;
+ let r;
+ if(S.edge) r=`<div class="notice">${ic('info','s20')}<div class="col grow" style="gap:4px"><span class="lab">I couldn't see your feet</span><span class="bodys sec">The turn starts with your feet, so I need your whole body in frame. Prop the phone a little further back and try the turn once more.</span><span class="lab link">Record again</span></div></div><button class="btn sm secondary" style="align-self:flex-start">Show me at 0.5× instead</button>`;
+ else if(st==='thinking') r=`<div class="thinking">${meta('s20')}Comparing with 0:11<span class="dots"><i></i><i></i><i></i></span></div>`;
+ else r=`<div class="reply"><div class="row" style="gap:8px"><div class="grow" style="height:124px;border-radius:12px;background:url(${IMG.dance}) center 30%/cover;padding:8px"><span class="tag">Reel · 0:11</span></div><div class="grow" style="height:124px;border-radius:12px;background:url(${IMG.friends}) center 30%/cover;padding:8px"><span class="tag">Your try</span></div></div><div class="bodyl">In the Reel, her weight moves to the left foot before the turn. In your clip, you turn first. Shift on count 4, then turn on 5.</div><div class="row"><button class="btn sm secondary">Show me at 0.5×</button><button class="chip meta hotspot" data-act="next">${meta('s18')}Record my try</button></div></div>`;
+ return `<div class="s">${metaSheet('d1',ref+clip+me('the turn on count 5 keeps going wrong')+r)}</div>`;};
+SCR.d4=()=>{const t=S.sub.rec||0;const coach=['next: side step + clap','next: hand roll','next: turn on 5','next: ending pose'][Math.min(3,Math.floor(t/5))];
+ return `<div class="s dark"><div class="media" style="background-image:url(${IMG.friends});bottom:128px;border-radius:0 0 20px 20px"></div><div class="grad-top"></div>${sb(true)}
+ <div class="camctl" style="top:44px;height:48px"><div>${btnI('close')}</div><div style="justify-content:center">${btnI('flash')}${btnI('timer')}</div><div style="justify-content:flex-end;align-items:center"><span class="timerpill">0:${String(t).padStart(2,'0')}</span></div></div>
+ <div style="position:absolute;top:104px;left:16px;z-index:3"><span class="overpill">${meta('s16')}Coach · ${coach}</span></div>
+ <div style="position:absolute;top:104px;right:16px;width:106px;height:188px;border-radius:12px;border:2px solid #fff;background:url(${IMG.dance}) center/cover;z-index:3;display:flex;align-items:flex-end;padding:8px"><span class="tag">Reel · 0.5×</span></div>
+ <div class="camctl" style="top:685px;height:80px"><div><span class="overpill">${ic('lock','s16')}Private draft</span></div><div style="justify-content:center"><button class="shutter rec hotspot" data-act="next" aria-label="Stop recording" style="--p:${Math.min(100,t*5)}%"><span class="in"></span></button></div><div style="justify-content:flex-end">${btnI('flip','onmedia')}</div></div>
+ <div style="position:absolute;top:820px;left:0;right:0;text-align:center;color:#A8A8A8;font:400 13px var(--font-app)">Only you see this. Nothing posts on its own.</div>
+ <div style="margin-top:auto">${navbar(true)}</div></div>`;};
+const peak=(bg,title,subtitle,left,right,primary,second,privacy,next)=>`<div class="s"><div class="media" style="background-image:url(${bg})"></div><div class="scrim" style="background:rgba(0,0,0,.55);animation:none"></div><div style="position:absolute;top:0;left:0;right:0;z-index:8;color:#fff">${sb(true)}</div>
+ <div class="sheet" style="padding-bottom:0"><div class="handle"></div><div class="col" style="align-items:center;padding:16px 16px 0;gap:4px"><span class="titlel">${title}</span><span class="bodys sec">${subtitle}</span></div>
+ <div class="col" style="align-items:center;gap:16px;padding:16px;position:relative">
+  <div class="sbs"><div style="background-image:url(${left[0]})"><span class="tag" style="background:#fff;color:#000;align-self:flex-start">Made with Edits</span><span class="tag" style="align-self:flex-start">${left[1]}</span></div><div style="background-image:url(${right[0]});align-items:flex-end;justify-content:flex-start"><span class="tag">${right[1]}</span></div></div>
+  <div class="seal" style="top:${16+262-36}px"><div class="disc"><svg width="36" height="36" viewBox="0 0 24 24"><path d="M6 12.6 10.2 16.6 18 8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="lbl">Tried it · 15 Nov</span></div>
+  <div style="height:44px"></div>
+  <div class="row cap">${ic('check','s16')}${privacy[0]}</div>
+  <button class="btn l primary full hotspot" data-act="${next}">${primary}</button>
+  <button class="btn l secondary full">${second}</button>
+  <div class="row cap">${ic('lock','s16')}${privacy[1]}</div></div>${navbar()}</div></div>`;
+SCR.d5=()=>peak(IMG.friends,'You did it!','Meta AI made a side-by-side from your try.',[IMG.dance,'@nritya.with.meera'],[IMG.friends,'You + riya.k'],'Send to riya.k','Share to story or Edits',['Original audio and credit added for you','Saved as a private draft. Nothing posts on its own.'],'next');
+function reels(img,user,avpos,cap,counts,extra='',moreHot=false){return `<div class="s dark"><div class="media" style="background-image:url(${img})"></div><div class="grad-top"></div><div class="grad-bot"></div>${sb(true)}
+ <div class="reelstop">${btnI('back')}<div class="tabsr"><span>Reels</span><span>Friends</span></div></div>
+ <div class="rail"><div class="it">${ic('heart','s28')}${counts[0]}</div><div class="it">${ic('comment','s28')}${counts[1]}</div><div class="it">${ic('repost','s28')}</div><div class="it">${ic('send','s28')}${counts[2]}</div><div class="it">${ic('save','s28')}</div><button class="it${moreHot?' hotspot':''}" data-act="more" aria-label="More">${ic('more','s28')}</button></div>
+ <div class="reelinfo"><div class="row" style="gap:8px">${av(img,32,avpos)}<span class="lab">${user}</span><span class="follow">Follow</span></div><div class="bodys" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cap}</div></div>
+ <div class="comment">Add comment...</div>${extra}<div style="margin-top:auto">${navbar(true)}</div></div>`;}
+const snack=(msg,act='Undo',hot=true)=>`<div class="snack">${meta('s20')}<span class="grow">${msg}</span><button data-act="undo"${hot?' class="hotspot"':''}>${act}</button></div>`;
+SCR.d6=()=>reels(IMG.dance,'nritya.with.meera','50% 15%','Sangeet part 2: the 8-count combo for everyone who nailed part 1',['21.4K','312','1.8K'],S.sub.snack===false?'':snack(S.sub.undone?'Back to beginner sangeet steps':'Showing you the next level',S.sub.undone?'Redo':'Undo',!S.sub.didUndo),!!S.sub.didUndo);
+SCR.d7=()=>{const sel=S.sub.choice??0;const opts=[['chart','Next level','Intermediate sangeet choreography'],['repost','More like this','More beginner sangeet steps'],['check',"I'm done with dance tutorials",'Show fewer of these']];
+ return `<div class="s">${SCR.d6().replace(/<div class="snack">[\s\S]*?<\/div>/,'').replace(/ hotspot/g,'')}<div class="scrim"></div><div class="sheet"><div class="handle"></div><div class="col" style="align-items:center;padding:16px 16px 8px;gap:4px"><span class="titlel">What should Reels show you?</span><span class="bodys sec">Tap one. It changes right away.</span></div>
+ ${opts.map(([i,a,b],k)=>`<button class="li hotspot blk" data-act="choose" data-k="${k}" style="text-align:left">${ic(i)}<div class="grow col"><span class="bodyl">${a}</span><span class="cap">${b}</span></div><span class="radio ${sel===k?'on':''}"></span></button>`).join('')}
+ <div class="divider"></div><div class="li">${ic('info')}<div class="grow col"><span class="bodyl">Why you're seeing this</span><span class="cap">Meta AI picked "Next level" because you finished part 1</span></div>${ic('chev','s20','#6A6E77')}</div>${navbar()}</div>${S.sub.toast?`<div class="toast-mini" style="bottom:${48+8}px;z-index:9">${S.sub.toast}</div>`:''}</div>`;};
+/* cooking */
+SCR.k1=()=>`<div class="s">${sb()}<div class="appbar">${btnI('back')}<span class="t">Recipes</span>${btnI('more')}</div>
+ <div class="pad"><div style="border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px"><div class="row" style="gap:12px">${meta()}<div class="col"><span class="lab" style="font-size:16px">9 recipes saved</span><span class="cap">Try one tonight? Shown at most once a week.</span></div></div>
+ <div class="row"><button class="chip meta hotspot" data-act="next">${meta('s18')}Make paneer tikka · 30 min</button><button class="chip">Not now</button></div></div></div>
+ <div class="body" style="margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;align-content:start">${[IMG.tikka,IMG.masala,IMG.nisha,IMG.marinate,IMG.plate,IMG.masala,IMG.nisha,IMG.tikka,IMG.marinate].map(s=>`<div style="aspect-ratio:3/4;background:url(${s}) center/cover;position:relative">${ic('reels','s20','#fff').replace('class="ic s20"','class="ic s20" style="position:absolute;top:8px;right:8px"')}</div>`).join('')}</div>
+ <div class="row" style="height:56px;justify-content:space-around;flex:none">${ic('home')}${ic('reels')}${ic('send')}${ic('search')}${av(IMG.friends,24,'28% 18%')}</div>${navbar()}</div>`;
+SCR.k2=()=>{const st=S.sub.k2||'thinking';
+ const ing=[['Paneer · 200 g','Missing · 0:04 in the Reel'],['Hung curd · 1 cup','Missing · 0:09 in the Reel'],["Kasuri methi","Missing · most people skip it, don't",1]];
+ let cart=S.edge?`<div class="notice"><img class="shoplogo" src="img/blinkit.svg" alt="Blinkit" width="36" height="36"><div class="col grow" style="gap:4px"><span class="lab">Blinkit can't deliver right now</span><span class="bodys sec">Their 10-minute slots are full. Your list is saved, so nothing is lost.</span><span class="lab link">Try another shop</span></div></div><button class="btn l primary full hotspot" data-act="next">Remind me at 8 PM</button>`
+  :(S.sub.added?`<div class="row" style="border:1px solid var(--line);border-radius:12px;padding:12px;gap:12px;background:var(--ok-bg)">${ic('check','s20','#1B7F3B')}<div class="col grow"><span class="lab">Added · arrives by 7:42 PM</span><span class="cap">Blinkit · ₹245 · 3 items</span></div></div><button class="chip meta hotspot" data-act="next" style="align-self:flex-start">${meta('s18')}Start cooking</button>`
+  :`<div class="row" style="border:1px solid var(--line);border-radius:12px;padding:12px;gap:12px;align-items:center"><img class="shoplogo" src="img/blinkit.svg" alt="Blinkit" width="36" height="36"><div class="col grow"><span class="lab" style="font-size:15px">3 items · ₹245</span><span class="cap">Blinkit · arrives in 10 min</span></div><span class="pill partner">Partner</span></div><button class="btn l primary full hotspot" data-act="add">Add to cart</button><button class="lab link" style="text-align:center">I have all of it</button>`);
+ const reply=`<div class="reply"><div class="bodyl">9 ingredients in the Reel. You probably have 6 already. These 3 are usually missing:</div>${ing.map(([a,b,h],k)=>`<div class="row" style="gap:12px"><span class="av" style="width:36px;height:48px;border-radius:8px;background-image:url(${IMG.marinate});background-position:${30+k*20}% 60%"></span><div class="col grow"><span class="lab" style="font-size:15px">${a}</span><span class="cap ${h?'link':''}">${b}</span></div></div>`).join('')}<div class="row cap">${ic('check','s16')}Onion, capsicum, spices, oil: you likely have these</div>${cart}</div><div class="row cap">${av(IMG.tikka,24,'50% 15%')}From @tawa.tales.raj · views and credit stay with him</div>`;
+ return `<div class="s">${metaSheet('k1',me('Make paneer tikka · 30 min')+(st==='ready'?reply:think('Reading the recipe')))}</div>`;};
+const STEPS=[['Prep','Cube the paneer, onion and capsicum into 1-inch pieces.',300],['Marinate','Coat the paneer, onion and capsicum in curd and spices. Let it rest.',872],['Skewer','Thread paneer and vegetables, alternating. Keep 1 cm gaps.',240],['Char on the tawa','Medium-high heat. Turn every 2 minutes until the edges blacken.',480],['Finish','Squeeze lemon, add chaat masala, serve with green chutney.',60]];
+SCR.k3=()=>{const k=S.sub.step??1;const [t,d]=STEPS[k];const left=S.sub.left??STEPS[k][2];const mm=Math.floor(left/60),ss=String(left%60).padStart(2,'0');
+ const voice=S.edge?`<span class="dot" style="width:8px;height:8px;border-radius:9px;background:#A8A8A8"></span>Didn't catch that over the noise · tap Next step`:(S.sub.heard?`<span style="width:8px;height:8px;border-radius:9px;background:#1B7F3B;display:inline-block"></span>Heard “next”`:`<span style="width:8px;height:8px;border-radius:9px;background:var(--rec);display:inline-block;animation:dot 1.2s infinite"></span>Listening · say “next” or ask a question`);
+ return `<div class="s dark"><div class="media" style="background-image:url(${k<1?IMG.marinate:k<3?IMG.marinate:IMG.tikka});bottom:auto;height:470px"></div><div class="grad-top"></div>${sb(true)}
+ <div class="camctl" style="top:44px;height:48px"><div>${btnI('close')}</div><div style="justify-content:center;flex:3"><span class="overpill">${ic('timer','s16')}Cook mode · screen stays on</span></div><div></div></div>
+ <div style="position:absolute;top:410px;left:16px;z-index:3"><span class="overpill">${ic('play','s16')}Watch this step · 0:12</span></div>
+ <div class="col" style="position:absolute;top:470px;left:0;right:0;padding:24px 16px;gap:12px">
+  <div class="row" style="justify-content:space-between"><span class="lab" style="font-size:13px;color:#A8A8A8;letter-spacing:.04em">STEP ${k+1} OF 5</span><div class="row" style="gap:4px">${STEPS.map((_,j)=>`<span style="width:40px;height:4px;border-radius:9px;background:${j<=k?'#fff':'#363636'}"></span>`).join('')}</div></div>
+  <span style="font:500 24px var(--font-app)">${t}</span><span class="bodyl">${d}</span>
+  <div class="row" style="background:#262626;border-radius:16px;padding:16px;gap:12px"><span class="disp">${mm}:${ss}</span><span class="cap grow" style="color:#A8A8A8">left of ${Math.round(STEPS[k][2]/60)} min</span><button class="btn sm primary hotspot" data-act="cookNext">${k===4?'Finish':'Next step'}</button></div>
+  <div class="row" style="background:#262626;border-radius:999px;padding:8px 12px;gap:8px;align-self:flex-start;font:500 14px var(--font-app)">${ic('mic','s18')}${voice}</div>
+  ${k===1||k===3?`<div class="divider" style="background:#363636"></div><div class="row" style="gap:12px">${ic('bulb','s20')}<div class="col"><span class="lab">Tip from 48 people who got stuck here</span><span class="cap" style="color:#A8A8A8">${k===1?'If it looks runny, add a spoon more curd':'Oil the tawa first or the paneer breaks'}</span></div></div>`:''}
+ </div><div style="margin-top:auto">${navbar(true)}</div></div>`;};
+SCR.k4=()=>`<div class="s dark"><div class="media" style="background-image:url(${IMG.plate});bottom:128px;border-radius:0 0 20px 20px"></div><div class="grad-top"></div>${sb(true)}
+ <div class="camctl" style="top:44px;height:48px"><div>${btnI('close')}</div><div style="justify-content:center">${btnI('flash')}</div><div style="justify-content:flex-end">${btnI('settings')}</div></div>
+ <div style="position:absolute;top:620px;left:16px;z-index:3"><span class="overpill">${meta('s16')}Looks done? Tap to save. Meta AI makes the Story.</span></div>
+ <div class="camctl" style="top:685px;height:80px"><div><span class="overpill">${ic('lock','s16')}Private draft</span></div><div style="justify-content:center"><button class="shutter hotspot" data-act="snap" aria-label="Take photo"><span class="in"></span></button></div><div style="justify-content:flex-end">${btnI('flip','onmedia')}</div></div>
+ <div class="row" style="position:absolute;top:815px;left:0;right:0;justify-content:center;gap:24px;font:500 14px var(--font-app)"><span style="color:#A8A8A8">POST</span><span>STORY</span><span style="color:#A8A8A8">REEL</span></div>
+ ${S.sub.flash?'<div class="flash"></div>':''}<div style="margin-top:auto">${navbar(true)}</div></div>`;
+SCR.k5=()=>peak(IMG.plate,'You made it!','Meta AI made a side-by-side Story from your photo.',[IMG.tikka,'@tawa.tales.raj'],[IMG.plate,'Yours'],'Add to your story','Keep it private',['Recipe credit added for you','Done counts either way. Nothing posts on its own.'],'next');
+SCR.k6=()=>reels(IMG.nisha,'ghar.ka.khana.nisha','50% 20%','Leftover paneer tikka into butter masala in 15 minutes',['48.2K','906','3.1K'],S.sub.snack===false?'':snack(S.sub.undone?'Back to more tikka recipes':'Showing you the next dish',S.sub.undone?'Redo':'Undo',!S.sub.didUndo));
+/* creator */
+SCR.c1=()=>{const n=S.edge?7:S.tried;const pts=[0,6,15,22,40,62,85,104,128,150,171,190,203,n>212?n:212];const W=344,X=36;const path=pts.map((v,i)=>`${i?'L':'M'}${(X+i*W/13).toFixed(1)} ${(92-v*70/240).toFixed(1)}`).join(' ');
+ const body=S.edge?`<div class="col" style="align-items:center;gap:12px;padding:40px 24px;text-align:center"><span class="circ" style="width:64px;height:64px">${tried('s28')}</span><span class="titlem">Not enough tries yet</span><span class="bodys sec">Tried it insights appear after 20 people try this Reel, so no one can be singled out. 7 so far.</span></div>`
+ :`<div class="row" style="padding:12px 16px;gap:8px">${tried('s20')}<span class="titlem grow">Tried it</span><span class="bodym link">Learn more</span></div>
+  <div class="pad"><div class="cap" style="font-weight:500">Total tries</div><svg viewBox="0 0 380 108" width="380" height="108" style="display:block"><g font-family="Roboto" font-size="11" fill="#6A6E77">${[[22,'240'],[57,'120'],[92,'0']].map(([y,v])=>`<line x1="36" x2="380" y1="${y}" y2="${y}" stroke="#E9EAEC"/><text x="0" y="${y+4}">${v}</text>`).join('')}<text x="40" y="106">2 Nov</text><text x="380" y="104" text-anchor="end">15 Nov</text></g><path d="${path}" fill="none" stroke="#D300C5" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="600" stroke-dashoffset="600" style="animation:draw 1.1s cubic-bezier(.2,.8,.2,1) forwards"/><circle cx="380" cy="${(92-(n>212?n:212)*70/240).toFixed(1)}" r="4" fill="#D300C5"/><text x="380" y="${(92-(n>212?n:212)*70/240-10).toFixed(1)}" text-anchor="end" font-family="Roboto" font-weight="500" font-size="13" fill="#0C1014">${n}</text></svg>
+  <div class="cap" style="margin-top:6px">1 in 147 people who saved it · self-reported</div></div>
+  <div class="titlem pad" style="padding-top:16px;padding-bottom:12px">Where people got stuck</div>
+  <div class="col pad" style="gap:12px">${[['Marinade too runny',48,90],['Paneer broke on the tawa',21,40],['No kasuri methi at home',17,30]].map(([a,b,p],i)=>`<div class="bar"><div class="row" style="justify-content:space-between"><span class="bodys">${a}</span><span class="lab">${b}</span></div><div class="track"><div class="fill" style="width:${p}%;animation-delay:${.2+i*.1}s"></div></div></div>`).join('')}</div>
+  <div class="pad" style="padding-top:14px"><button class="ideas hotspot blk" data-act="next">${meta('s20')}<span class="grow col" style="text-align:left"><span class="lab">Ideas for your next Reel</span><span class="cap">Based on where these 212 people got stuck</span></span>${ic('chev','s20','#6A6E77')}</button></div>
+  <div class="row" style="padding:12px 16px 8px;justify-content:space-between"><span class="titlem">Plates sent to you</span><span class="bodym link">31 chose to</span></div>
+  <div class="row pad">${[IMG.plate,IMG.masala,IMG.nisha,IMG.marinate].map(s=>`<span style="flex:1;height:72px;border-radius:8px;background:url(${s}) center/cover"></span>`).join('')}</div>`;
+ return `<div class="s">${sb()}<div class="appbar">${btnI('back')}<span class="t">Insights</span>${btnI('info')}</div><div class="itabs"><span class="on">Overview</span><span>Content</span><span>Audience</span></div>
+ <div class="row" style="padding:16px 16px 0;gap:12px"><span style="width:44px;height:56px;border-radius:4px;background:url(${IMG.tikka}) center/cover"></span><div class="col"><span class="titlem" style="font-size:16px">Paneer tikka without a tandoor</span><span class="cap">2 Nov · 0:42</span></div></div>
+ <div class="row" style="padding:16px;gap:8px"><div class="stat"><div class="cap">Views</div><div class="titlem">248K</div></div><div class="stat"><div class="cap">Saves</div><div class="titlem">31.2K</div></div><div class="stat sel"><div class="cap">Tried it</div><div class="titlem" id="countUp">${n}</div></div></div>
+ <div class="body">${body}</div>${navbar()}</div>`;};
+SCR.c2=()=>`<div class="s">${sb()}<div class="appbar">${btnI('back')}<span class="t">Next Reel ideas</span>${btnI('settings')}</div><div class="body">
+ <div class="pad cap" style="padding-top:4px;padding-bottom:12px">From what ${S.tried} people did with your tikka Reel, not just what they watched.</div>
+ <div class="pad"><div style="background:var(--hl);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px"><span class="row lab link" style="font-size:13px">${meta('s16')}Next level for your makers</span><span class="titlel">Paneer butter masala</span><span class="bodys sec">182 people finished your tikka. Most of them are now saving butter masala Reels from others.</span><button class="btn m primary full hotspot" data-act="plan" style="margin-top:4px">${S.sub.planned?'Saved to drafts':'Plan this Reel'}</button></div></div>
+ <div class="li" style="margin-top:8px">${ic('bulb')}<div class="grow col"><span class="bodyl">30-sec fix: a thicker marinade</span><span class="cap">48 people got stuck here</span></div>${ic('chev','s20','#6A6E77')}</div>
+ <div class="li">${ic('comment')}<div class="grow col"><span class="bodyl">Tikka in an air fryer</span><span class="cap">"No tawa at home" came up 26 times in DMs</span></div>${ic('chev','s20','#6A6E77')}</div>
+ <div class="pad cap">Shown once 20+ people tried a Reel. Grouped, never named. You can turn suggestions off in Settings.</div></div>${navbar()}</div>`;
+SCR.c3=()=>{let first=true;const N=(lead,txt,trail,hl)=>{const hot=hl&&first;first=false;return `<div class="notif${hot?' hotspot blk clickable':''}"${hot?' data-act="next" role="button" tabindex="0"':''} style="${hl?'background:var(--hl)':''}">${lead}<div class="txt">${txt}</div>${trail}</div>`};
+ return `<div class="s">${sb()}<div class="appbar">${btnI('back')}<span class="t">Notifications</span>${btnI('bell')}</div><div class="body">
+ <div class="titlem pad" style="padding-top:18px;padding-bottom:10px">New</div>
+ ${N(`<span class="circ">${tried()}</span>`,'<b>212 people</b> made your paneer tikka. See where they got stuck. <span class="sec">now</span>',`<span class="thumb" style="background-image:url(${IMG.tikka})"></span>`,1)}
+ ${N(av(IMG.plate,56),'<b>kavya.cooks</b> sent you her plate: "the marinade tip worked!" <span class="sec">now</span>',`<span class="thumb" style="background-image:url(${IMG.plate})"></span>`,1)}
+ ${N(av(IMG.friends,56,'28% 18%'),'<b>riya.k</b> and <b>37 others</b> who made your recipe followed you. <span class="sec">1d</span>','<button class="btn sm primary" style="width:96px">Follow back</button>')}
+ ${N(`<span class="circ">${ic('chart')}</span>`,'<b>1,240 new followers</b> this month came from people who made your recipes. <span class="sec">3d</span>','')}
+ <div class="titlem pad" style="padding-top:20px;padding-bottom:10px">Last 7 days</div>
+ ${N(av(IMG.nisha,56,'50% 20%'),'<b>ghar.ka.khana.nisha</b> made your recipe. <span class="sec">6d</span>','<button class="btn sm primary" style="width:96px">Follow</button>')}
+ </div>${navbar()}</div>`;};
+
+/* ---------- step lifecycle: autoplay, signals ---------- */
+function enter(id){
+ clearTimers();
+ if(id==='d1')signal('d1','<b>Intent:</b> two friends plan to try a Reel together','LP1 · first try, from a DM',['LP1','R4']);
+ if(id==='d2'&&!S.edge&&S.sub.d2!=='ready')later(()=>{S.sub.d2='ready';draw()},1800);
+ if(id==='d2'&&S.edge&&!S.sub.e1){S.sub.e1='loading';later(()=>{S.sub.e1='failed';draw();signal('e1','<b>Connection dropped</b> · moves already found are kept, one tap to retry','Recovery, not a dead end');},1600);}
+ if(id==='d3'&&!S.edge&&S.sub.d3!=='ready')later(()=>{S.sub.d3='ready';draw();signal('d3','<b>Stuck at 0:11</b> · half turn on count 5','Feeds creator insight · R3',['R3'])},1600);
+ if(id==='d3'&&S.edge)signal('e2','<b>Clip unreadable</b> · help keeps going without a recording','Recovery, not a dead end');
+ if(id==='d4'){S.sub.rec=S.sub.rec||0;every(()=>{S.sub.rec=Math.min(20,S.sub.rec+1);draw(true)},1000);}
+ if(id==='d5'){S.tried=Math.max(S.tried,213);signal('d5','<b>Done:</b> a private try, no post needed','LP2 · the done signal',['LP2','R3']);}
+ if(id==='d6'){S.feed='Next level';signal('d6','<b>Feed moves on:</b> beginner → part 2, same creator','B1 · brake on the attention loop',['B1']);}
+ if(id==='k1')signal('k1','<b>Intent:</b> 9 saved recipes, none made','LP1 · first try, solo',['LP1']);
+ if(id==='k2'&&S.sub.k2!=='ready')later(()=>{S.sub.k2='ready';draw()},1700);
+ if(id==='k3'){S.sub.step=S.sub.step??1;S.sub.left=S.sub.left??STEPS[S.sub.step][2];every(()=>{S.sub.left=Math.max(0,S.sub.left-1);draw(true)},1000);}
+ if(id==='k5'){S.tried=Math.max(S.tried,214);signal('k5','<b>Done:</b> plate photo, kept private or shared','LP2 · counts either way',['LP2','R3']);}
+ if(id==='k6'){S.feed='Next dish';signal('k6','<b>Feed moves on:</b> tikka → butter masala','B1 · next step, not more of the same',['B1']);}
+ if(id==='c1'&&!S.edge){const target=S.tried;const el=()=>document.getElementById('countUp');let v=0;every(()=>{v=Math.min(target,v+Math.ceil(target/18));const e=el();if(e)e.textContent=v;},45);signal('c1','<b>Creator sees outcomes</b>, not just views','LP3 · creators learn',['R3']);}
+ if(id==='c3')signal('c3','<b>Done reaches the creator:</b> tries and plates, not just views','LP3 · creators learn',['R3']);
+}
+function cur(){return STORY[S.sc].steps[S.i]}
+function go(sc,i,keepSub){if(sc!==S.sc){S.sc=sc;}S.i=Math.max(0,Math.min(STORY[S.sc].steps.length-1,i));S.edge=false;if(!keepSub)S.sub={};draw();enter(cur().id);}
+function next(){const n=STORY[S.sc].steps.length;if(S.i<n-1)go(S.sc,S.i+1);else{const order=['dance','cook','creator'];const k=order.indexOf(S.sc);if(k<2)go(order[k+1],0);else document.getElementById('outro').hidden=false;}}
+function prev(){if(S.i>0)go(S.sc,S.i-1);else{const order=['dance','cook','creator'];const k=order.indexOf(S.sc);if(k>0)go(order[k-1],STORY[order[k-1]].steps.length-1);}}
+function toggleEdge(){const e=cur().edge;if(!e)return;S.edge=!S.edge;S.sub={};draw();enter(cur().id);}
+
+/* chapters */
+function showChapter(sc){const c=CHAPTER[sc];document.getElementById('chK').textContent=c[0];document.getElementById('chT').textContent=c[1];document.getElementById('chL').textContent=c[2];const o=document.getElementById('chapter');o.hidden=false;setTimeout(()=>document.getElementById('chGo').focus(),50);}
+const goRaw=go;go=function(sc,i,keep){const ch=(i===0&&(sc!==S.sc||S.i!==0||!S.started));S.started=true;goRaw(sc,i,keep);if(ch)showChapter(sc);};
+document.getElementById('chGo').addEventListener('click',()=>{document.getElementById('chapter').hidden=true;});
+/* ---------- render ---------- */
+let lastId='';
+function draw(tickOnly){
+ const st=cur();const scr=document.getElementById('screen');
+ const keep=scr.querySelector('.chat');const scrollTop=keep?keep.scrollTop:0;
+ scr.innerHTML=SCR[st.id]();
+ if(tickOnly){scr.querySelectorAll('.sheet,.scrim,.reply,.snack,.notice,.seal .disc,.seal .lbl,.fill,.toast-mini').forEach(e=>e.style.animation='none');scr.querySelectorAll('path[stroke-dasharray]').forEach(p=>{p.style.animation='none';p.setAttribute('stroke-dashoffset','0')});}
+ else if(lastId===st.id){scr.querySelectorAll('.sheet,.scrim,.seal .disc,.seal .lbl,.fill').forEach(e=>e.style.animation='none');scr.querySelectorAll('path[stroke-dasharray]').forEach(p=>{p.style.animation='none';p.setAttribute('stroke-dashoffset','0')});}
+ lastId=st.id;
+ // chrome
+ const order=['dance','cook','creator'];const total=order.reduce((a,k)=>a+STORY[k].steps.length,0);const done=order.slice(0,order.indexOf(S.sc)).reduce((a,k)=>a+STORY[k].steps.length,0)+S.i+1;
+ document.getElementById('tabs').innerHTML=Object.entries(STORY).map(([k,v])=>`<button type="button" data-sc="${k}" aria-pressed="${k===S.sc}">${{dance:'Dance',cook:'Cooking',creator:'Creator'}[k]}</button>`).join('');
+ document.getElementById('prog').innerHTML=Array.from({length:total},(_,k)=>`<i class="${k<done?'on':''}"></i>`).join('');
+ const e=st.edge;document.getElementById('do').textContent=S.edge?'If it fails':st.id==='d6'?(S.sub.didUndo?'Now tap ••• to choose what you see':'Tap Undo'):st.id==='k6'?(S.sub.didUndo?'Tap the arrow to continue':'Tap Undo'):DO[st.id];
+ document.getElementById('edge').innerHTML=e?`<button type="button" id="edgeBtn" aria-pressed="${S.edge}">${S.edge?'Back':'What if it fails?'}</button>`:'';
+ document.getElementById('prev').disabled=(S.sc==='dance'&&S.i===0);
+ const sk=S.sc+S.i+(S.edge?'e':'');const sEl=document.getElementById('story');if(sEl.dataset.k!==sk){sEl.dataset.k=sk;
+  sEl.innerHTML=`<p class="beat">${S.edge?EDGE_SAY[st.edge.id]:CAP[st.id]}</p><span class="n"><b>${CHAPTER[S.sc][0].split(' · ')[1]}</b> · ${S.edge?'if it fails':(S.i+1)+' of '+STORY[S.sc].steps.length}</span>`;}
+ renderLearn();
+}
+SCR.e1=SCR.d2;
+const EDGE_SAY={e1:'If her connection drops, Meta AI says so, keeps the moves it already found, and lets her try again.',e2:"If the clip is unclear, Meta AI says what to change. She keeps her try.",e3:"If Blinkit can't deliver, Meta AI keeps her list and reminds her at 8 PM instead.",e4:'If the kitchen is too loud to hear her, Meta AI says so and she taps Next step instead.',e5:"Raj sees no insights until 20 people have tried it, so he can't single anyone out."};
+
+/* ---------- events ---------- */
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('[data-act],[data-sc],[data-step],#prev,#next,#edgeBtn');if(!t)return;
+ if(t.id==='prev')return prev(); if(t.id==='next')return next(); if(t.id==='edgeBtn')return toggleEdge();
+ if(t.dataset.sc)return go(t.dataset.sc,0); if(t.dataset.step)return go(S.sc,+t.dataset.step);
+ const a=t.dataset.act,id=cur().id;
+ if(a==='next')return next();
+ if(a==='move'){S.sub.move=+t.dataset.k;draw(true);return;}
+ if(a==='undo'){S.sub.undone=!S.sub.undone;S.sub.didUndo=true;S.feed=S.sub.undone?'Repeat':(id==='d6'?'Next level':'Next dish');signal('undo'+id,'<b>Undo:</b> the guess was wrong, and one tap fixed it','The person stays in control');draw(true);return;}
+ if(a==='more'&&id==='d6'){return go('dance',6);}
+ if(a==='choose'){S.sub.choice=+t.dataset.k;const lab=['Showing you intermediate choreography','Showing you more beginner steps','Showing fewer dance tutorials'][S.sub.choice];S.sub.toast=lab;S.feed=['Next level','Repeat','Fewer'][S.sub.choice];draw(true);later(()=>{S.sub.toast=null;next()},1500);return;}
+ if(a==='add'){S.sub.added=true;signal('cart','<b>Plan:</b> 3 items ordered for tonight','Brands · orders from a real plan');draw(true);return;}
+ if(a==='cookNext'){if(S.sub.step>=4)return next();S.sub.step++;S.sub.left=STEPS[S.sub.step][2];S.sub.heard=false;draw(true);return;}
+ if(a==='snap'){S.sub.flash=true;draw(true);later(()=>next(),380);return;}
+ if(a==='plan'){if(S.sub.planned)return;S.sub.planned=true;draw(true);later(()=>next(),1300);return;}
+ if(a==='retry'){S.sub.e1='retrying';draw();later(()=>{S.sub.e1='ready';draw()},1500);return;}
+});
+document.addEventListener('click',ev=>{
+ const st=ev.target.closest('[data-start]');if(st){document.getElementById('intro').hidden=true;document.getElementById('outro').hidden=true;if(st.dataset.start==='dance'&&S.log.length){S.tried=212;S.feed='Repeat';S.loops=new Set(['R1']);S.logged=new Set();S.log=[];}go(st.dataset.start,0);return;}
+ if(ev.target.closest('#reopen')){document.getElementById('intro').hidden=false;return;}
+ if(ev.target.closest('#closeOutro')){document.getElementById('outro').hidden=true;return;}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){document.getElementById('chapter').hidden=true;document.getElementById('intro').hidden=true;document.getElementById('outro').hidden=true;}});
+document.addEventListener('keydown',ev=>{
+ if(ev.target.closest('input,textarea'))return;
+ if(!document.getElementById('chapter').hidden){if(['ArrowRight','Enter',' '].includes(ev.key)){ev.preventDefault();document.getElementById('chapter').hidden=true;}return;}
+ const k=ev.key.toLowerCase();
+ if(k==='arrowright'){ev.preventDefault();next();} else if(k==='arrowleft'){ev.preventDefault();prev();}
+ else if(k==='1')go('dance',0); else if(k==='2')go('cook',0); else if(k==='3')go('creator',0);
+ else if(k==='e')toggleEdge(); else if(k==='h')document.getElementById('screen').classList.toggle('guide');
+ else if(k==='r'){S.tried=212;S.feed='Repeat';S.loops=new Set(['R1']);S.logged=new Set();S.log=[];go('dance',0);}
+ else if(k==='v'&&cur().id==='k3'&&!S.edge){S.sub.heard=true;draw(true);later(()=>{if(S.sub.step<4){S.sub.step++;S.sub.left=STEPS[S.sub.step][2];S.sub.heard=false;draw(true);}else next();},700);}
+});
+/* scale phone to fit */
+function fit(){const c=document.querySelector('.center');const sc=document.getElementById('scaler');const r=c.getBoundingClientRect();
+ const W=window.innerWidth;const rw=W>1180?2*(340+28):W>900?2*(260+28):0;const st=document.getElementById('story');const sh=W>900?0:(st?st.offsetHeight+10:0);const s=Math.min((r.width-rw-8)/436,(r.height-sh-8)/941,1.2);sc.style.transform=`scale(${Math.max(.3,s)})`;
+ sc.style.margin=`${(941*s-941)/2}px ${(436*s-436)/2}px`;}
+window.addEventListener('resize',fit);
+const style=document.createElement('style');style.textContent='@keyframes draw{to{stroke-dashoffset:0}}';document.head.appendChild(style);
+draw();enter('d1');fit();
+</script>
+
+</body>
+</html>
